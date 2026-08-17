@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id          String        @id @default(uuid())
+  name        String
+  email       String        @unique
+  emailVerified DateTime?
+  image       String?
+  cfHandle    String?
+  courses     Course[]
+  reminders   Reminder[]
+  weeklyGoals WeeklyGoal[]
+  accounts    Account[]
+  sessions    Session[]
+  materialFiles MaterialFile[]
+  createdAt   DateTime      @default(now())
+}
+
+model Account {
+  id                String  @id @default(uuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  refresh_token_expires_in Int?   
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Course {
+  id          String                @id @default(uuid())
+  userId      String
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code        String
+  name        String
+  credits     Int                   @default(4)
+  instructor  String?
+  targetGrade String?
+  classroomId String?               // Google Classroom course ID, for sync deduplication
+  isHidden    Boolean               @default(false)
+  components  EvaluationComponent[]
+  createdAt   DateTime              @default(now())
+}
+
+model EvaluationComponent {
+  id            String   @id @default(uuid())
+  courseId       String
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  category      String   // "Quiz", "Assignment", "Lab", "Midsem", "Endsem", "Project", "Attendance"
+  title         String
+  weight        Float    // Weightage percentage (e.g., 5.0)
+  maxMarks      Float    // e.g., 20.0
+  obtainedMarks Float?   // null if not yet graded
+  bestNofM_N    Int?     // Best N of M policy: take best N
+  bestNofM_M    Int?     // Best N of M policy: out of M total
+  dueDate       DateTime?
+  isCompleted   Boolean  @default(false)
+}
+
+model Reminder {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  dueDate     DateTime
+  priority    String   // "LOW", "MEDIUM", "HIGH"
+  type        String   // "ACADEMIC", "CODEFORCES", "GENERAL"
+  isCompleted Boolean  @default(false)
+}
+
+model WeeklyGoal {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  targetCount   Int
+  currentCount  Int      @default(0)
+  minRating     Int?     // Minimum problem rating (e.g., 1200)
+  weekStart     DateTime
+  weekEnd       DateTime
+  isCompleted   Boolean  @default(false)
+}
+
+model CFCache {
+  id        String   @id @default(uuid())
+  key       String   @unique // e.g., "user.info:tourist"
+  data      String   // JSON string of cached response
+  updatedAt DateTime @default(now())
+}
+
+model MaterialFile {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  driveFileId     String   // professor's original Drive file ID
+  courseId        String
+  title           String
+  annotationDriveFileId String?  // ID of the .annotations.json file in user's Drive
+  annotationDriveFolderId String? // ID of the IIITD Tracker folder in user's Drive
+  lastSyncedAt    DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([userId, driveFileId])
+}
